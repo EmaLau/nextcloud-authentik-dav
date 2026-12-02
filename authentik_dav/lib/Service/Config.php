@@ -38,7 +38,7 @@ class Config {
 			'flow_slug' => is_scalar($in['flow_slug'] ?? null) ? (string)$in['flow_slug'] : '',
 		];
 		foreach (self::FLAGS as $flag) {
-			$copy->override[$flag] = filter_var($in[$flag] ?? false, FILTER_VALIDATE_BOOLEAN) ? 'yes' : 'no';
+			$copy->override[$flag] = self::yesNo($in[$flag] ?? false);
 		}
 		return $copy;
 	}
@@ -83,13 +83,7 @@ class Config {
 		if (!is_array($list)) {
 			$list = explode(',', $raw);
 		}
-		$groups = [];
-		foreach ($list as $gid) {
-			if (is_string($gid) && trim($gid) !== '') {
-				$groups[] = trim($gid);
-			}
-		}
-		return array_values(array_unique($groups));
+		return self::cleanGroups($list);
 	}
 
 	/** Identifies the settings a successful check depended on (part of the cache key). */
@@ -110,12 +104,10 @@ class Config {
 		if ($base === '') {
 			return 'base_url is not configured';
 		}
-		$scheme = strtolower((string)parse_url($base, PHP_URL_SCHEME));
-		$host = (string)parse_url($base, PHP_URL_HOST);
-		if (($scheme !== 'https' && $scheme !== 'http') || $host === '') {
+		if (!self::isWebUrl($base)) {
 			return 'base_url must start with https://';
 		}
-		if ($scheme === 'http' && !$this->flag('allow_http')) {
+		if (strtolower((string)parse_url($base, PHP_URL_SCHEME)) === 'http' && !$this->flag('allow_http')) {
 			return 'base_url uses plain HTTP; use https or set allow_http=yes';
 		}
 		return null;
@@ -144,8 +136,7 @@ class Config {
 	public function save(array $in): array {
 		$errors = [];
 		$base = rtrim(trim((string)($in['base_url'] ?? '')), '/');
-		$scheme = strtolower((string)parse_url($base, PHP_URL_SCHEME));
-		if ($base !== '' && (!in_array($scheme, ['https', 'http'], true) || (string)parse_url($base, PHP_URL_HOST) === '')) {
+		if ($base !== '' && !self::isWebUrl($base)) {
 			$errors[] = 'base_url';
 		}
 		$slug = trim((string)($in['flow_slug'] ?? ''));
@@ -164,10 +155,7 @@ class Config {
 			$errors[] = 'allowed_groups';
 			$groups = [];
 		}
-		$groups = array_values(array_unique(array_filter(array_map(
-			fn ($g) => is_string($g) ? trim($g) : '',
-			$groups,
-		), fn ($g) => $g !== '')));
+		$groups = self::cleanGroups($groups);
 		if ($errors !== []) {
 			return $errors;
 		}
@@ -177,9 +165,35 @@ class Config {
 		$this->appConfig->setValueInt(self::APP, 'cache_ttl', (int)$ttl);
 		$this->appConfig->setValueString(self::APP, 'allowed_groups', $groups === [] ? '' : (string)json_encode($groups));
 		foreach (self::FLAGS as $flag) {
-			$on = filter_var($in[$flag] ?? false, FILTER_VALIDATE_BOOLEAN);
-			$this->appConfig->setValueString(self::APP, $flag, $on ? 'yes' : 'no');
+			$this->appConfig->setValueString(self::APP, $flag, self::yesNo($in[$flag] ?? false));
 		}
 		return [];
+	}
+
+	/** An http(s) address with a host. */
+	private static function isWebUrl(string $url): bool {
+		$scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+		return in_array($scheme, ['https', 'http'], true) && (string)parse_url($url, PHP_URL_HOST) !== '';
+	}
+
+	/** A form checkbox or occ value as the stored 'yes' / 'no'. */
+	private static function yesNo(mixed $value): string {
+		return filter_var($value, FILTER_VALIDATE_BOOLEAN) ? 'yes' : 'no';
+	}
+
+	/**
+	 * Trimmed, non-empty, unique group ids; anything that is not a string is dropped.
+	 *
+	 * @param array<mixed> $list
+	 * @return list<string>
+	 */
+	private static function cleanGroups(array $list): array {
+		$groups = [];
+		foreach ($list as $gid) {
+			if (is_string($gid) && trim($gid) !== '') {
+				$groups[] = trim($gid);
+			}
+		}
+		return array_values(array_unique($groups));
 	}
 }
