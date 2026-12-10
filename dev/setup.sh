@@ -21,17 +21,30 @@ echo "Applying the blueprint..."
 $DC exec -T authentik-worker ak apply_blueprint /blueprints/custom/nextcloud-webdav-check.yaml >/dev/null 2>&1 || { echo 'blueprint failed'; exit 1; }
 
 echo "Creating Authentik test users..."
-$DC exec -T -e TEST_USER_PASS="$TEST_USER_PASS" authentik-worker ak shell -c "
-import os
+$DC exec -T authentik-worker ak shell -c "
 from authentik.core.models import User
 from authentik.stages.authenticator_static.models import StaticDevice
 for name in ['alice', 'bob', 'carol']:
     u, _ = User.objects.get_or_create(username=name, defaults={'name': name.title(), 'path': 'users'})
-    u.set_password(os.environ['TEST_USER_PASS']); u.is_active = True; u.save()
+    u.is_active = True; u.save()
 bob = User.objects.get(username='bob')
 StaticDevice.objects.get_or_create(user=bob, name='test-mfa', defaults={'confirmed': True})
 print('authentik users ready')
-" 2>&1 | grep -E 'ready|Error' || true
+" 2>&1 | grep -E 'ready|Error'
+# Passwords through the API: User.set_password() no longer works in "ak shell" since Authentik 2026.11.
+python3 - <<'PY'
+import json, os, urllib.request
+def call(method, path, body=None):
+    req = urllib.request.Request("http://127.0.0.1:9088/api/v3" + path, method=method,
+                                 data=None if body is None else json.dumps(body).encode(),
+                                 headers={"Authorization": "Bearer " + os.environ["AK_TOKEN"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        raw = r.read()
+        return json.loads(raw) if raw else {}
+for name in ("alice", "bob", "carol"):
+    pk = call("GET", "/core/users/?username=" + name)["results"][0]["pk"]
+    call("POST", "/core/users/%s/set_password/" % pk, {"password": os.environ["TEST_USER_PASS"]})
+PY
 
 echo "Creating Nextcloud test users..."
 OCC group:add webdav >/dev/null 2>&1 || true
