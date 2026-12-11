@@ -2,7 +2,7 @@
 
 Where this project is going. Items move from top to bottom; each release gets its own entry in [CHANGELOG.md](CHANGELOG.md).
 
-**Status:** 1.2 released on 18 November 2026 (1.0 and 1.1 the same day; 1.0 after a security review of the code and of the Authentik flow). Runs on one homelab (Nextcloud 35, Authentik 2026.8). Changes: [CHANGELOG](CHANGELOG.md).
+**Status:** 1.2 released on 18 November 2026 (1.0 and 1.1 the same day; 1.0 after a security review of the code and of the Authentik flow). On the [Nextcloud App Store](https://apps.nextcloud.com/apps/authentik_dav) since 27 November 2026. Runs on one homelab (Nextcloud 35, Authentik 2026.11). Changes: [CHANGELOG](CHANGELOG.md).
 
 ## 1.0 — first public release
 
@@ -30,7 +30,7 @@ Where this project is going. Items move from top to bottom; each release gets it
 - [x] **Group allowlist**: accept Authentik passwords only for members of chosen Nextcloud groups.
 - [x] **Setup check** in the Nextcloud admin overview: warns when Authentik is unreachable or the flow is not right.
 - [x] End-to-end tests with a real Authentik and a real Nextcloud in CI.
-- [ ] **Nextcloud App Store**: release script ready (`scripts/release.sh`); waiting for the code-signing certificate from [nextcloud/app-certificate-requests](https://github.com/nextcloud/app-certificate-requests), then register the app and upload the signed 1.2.0.
+- [x] **Nextcloud App Store**: certificate received, 1.2.0 signed with `scripts/release.sh` and published on 27 November 2026 for Nextcloud 30–35.
 
 ## 1.2 — released on 18 November 2026
 
@@ -44,6 +44,10 @@ Where this project is going. Items move from top to bottom; each release gets it
 ## Waiting for Nextcloud 36
 
 - [ ] When Nextcloud 36 is released: run the app on a real 36 instance (`NEXTCLOUD_TAG=36-apache` in the end-to-end tests) and switch the CI from `dev-master` to `dev-stable36`.
+
+## Next
+
+- [ ] Measure how many password checks reach Authentik and how long they take, then decide whether a longer cache is worth documenting.
 
 ## Maybe later
 
